@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   ArrowUpRight,
+  Cloud,
   Clock3,
   FileText,
   Link2,
@@ -29,7 +30,7 @@ export function Home({ onSelectScreen }: HomeProps) {
       <div className="home-grid">
         <div className="hero-copy">
           <h1 className="brand">Share a file.<br /><span>Keep talking.</span></h1>
-          <p className="sub">Move photos, videos and documents directly between two devices. No account or cloud upload. Once connected, chat, talk or switch to video without starting over.</p>
+          <p className="sub">Move photos, videos and documents directly between two devices without an account. If you connect storage, choose when to save an extra cloud copy. Once connected, chat, talk or switch to video without starting over.</p>
 
           <div className="home-actions" aria-label="Start a transfer">
             <button className="home-action" onClick={() => onSelectScreen('sender')}>
@@ -77,6 +78,21 @@ export function Home({ onSelectScreen }: HomeProps) {
           </div>
           <p className="survey-card-note">The survey would happen before sending starts, so the file transfer itself stays uninterrupted.</p>
         </aside>
+      </section>
+
+      <section className="storage-promo" aria-labelledby="storage-promo-title">
+        <div className="storage-promo-icon"><Cloud size={21} strokeWidth={1.7} /></div>
+        <div className="storage-promo-copy">
+          <span>Optional cloud storage</span>
+          <h2 id="storage-promo-title">Keep a copy in your cloud.</h2>
+          <p>Connect Google Drive, OneDrive or Dropbox, then choose which completed transfers to save. Device-to-device sending stays separate.</p>
+        </div>
+        <div className="storage-promo-actions">
+          <div className="storage-provider-names"><span>Google Drive</span><span>OneDrive</span><span>Dropbox</span></div>
+          <button type="button" className="storage-promo-button" onClick={() => onSelectScreen('storage')}>
+            Connect storage <ArrowUpRight size={16} strokeWidth={1.8} />
+          </button>
+        </div>
       </section>
 
       <section className="guide-section" aria-labelledby="home-guide-title">
@@ -127,10 +143,10 @@ export function Home({ onSelectScreen }: HomeProps) {
       <section className="privacy-section" aria-labelledby="privacy-title">
         <div className="privacy-statement">
           <span className="editorial-kicker">Privacy</span>
-          <h2 id="privacy-title">Your files aren’t an upload.</h2>
+          <h2 id="privacy-title">Direct transfer stays direct.</h2>
         </div>
         <div className="privacy-detail">
-          <p>File contents travel through an encrypted WebRTC connection between the two devices. The signalling service helps them meet; it does not receive or store the file bytes.</p>
+          <p>During a direct transfer, file contents travel through an encrypted WebRTC connection between the two devices. The signalling service helps them meet; it does not receive or store those file bytes. A cloud provider receives a separate copy only if you choose Save a copy.</p>
           <p>Chat normally uses that peer connection too. If it is unavailable, the app can use a server relay and labels those messages as relayed. Call media remains on WebRTC.</p>
           <div className="privacy-facts">
             <span><ShieldCheck size={16} strokeWidth={1.8} /> Encrypted in transit</span>

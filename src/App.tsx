@@ -4,13 +4,14 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowDownToLine, ArrowUpRight, Gauge, House, MessageCircle, PhoneCall, Video } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpRight, Cloud, Gauge, House, MessageCircle, PhoneCall, Video } from 'lucide-react';
 import { Home } from './components/Home';
 import { Sender } from './components/Sender';
 import { Receiver } from './components/Receiver';
+import { Storage } from './components/Storage';
 import type { SessionDockMode, SessionDockState } from './components/ChatRoom';
 
-export type Screen = 'home' | 'sender' | 'receiver';
+export type Screen = 'home' | 'sender' | 'receiver' | 'storage';
 type DockItem = { id: string; label: string; icon: typeof House; screen: Screen | null; mode: SessionDockMode | null };
 
 function SpeedTestLink() {
@@ -30,32 +31,62 @@ function SpeedTestLink() {
   );
 }
 
-function MainDock({ screen, onSelect, session }: { screen: Screen; onSelect: (screen: Screen) => void; session: SessionDockState | null }) {
+function MainDock({
+  screen,
+  onSelect,
+  session,
+  storageOpen,
+  onOpenStorage,
+  onCloseStorage,
+}: {
+  screen: Screen;
+  onSelect: (screen: Screen) => void;
+  session: SessionDockState | null;
+  storageOpen: boolean;
+  onOpenStorage: () => void;
+  onCloseStorage: () => void;
+}) {
   const transferItems: DockItem[] = [
     { id: 'home', screen: 'home', mode: null, label: 'Home', icon: House },
     { id: 'sender', screen: 'sender', mode: null, label: 'Send', icon: ArrowUpRight },
     { id: 'receiver', screen: 'receiver', mode: null, label: 'Receive', icon: ArrowDownToLine },
+    { id: 'storage', screen: 'storage', mode: null, label: 'Storage', icon: Cloud },
   ];
   const sessionItems: DockItem[] = [
     { id: 'home', screen: 'home', mode: null, label: 'Home', icon: House },
     { id: 'chat', screen: null, mode: 'chat', label: 'Chat', icon: MessageCircle },
     { id: 'audio', screen: null, mode: 'audio', label: 'Audio', icon: PhoneCall },
     { id: 'video', screen: null, mode: 'video', label: 'Video', icon: Video },
+    { id: 'storage', screen: 'storage', mode: null, label: 'Storage', icon: Cloud },
   ];
   const items = session ? sessionItems : transferItems;
-  const active = session?.active ?? screen;
+  const active = storageOpen || screen === 'storage' ? 'storage' : session?.active ?? screen;
 
   return (
     <nav className="mobile-dock" aria-label="Main navigation" data-context={session ? 'session' : 'transfer'} data-active={active}>
       <span className="dock-slider" aria-hidden="true" />
       {items.map(({ id, screen: itemScreen, mode, label, icon: Icon }) => {
-        const selected = mode ? session?.active === mode : !session && screen === itemScreen;
+        const selected = id === 'storage'
+          ? storageOpen || screen === 'storage'
+          : storageOpen
+            ? false
+            : mode
+              ? session?.active === mode
+              : screen === itemScreen;
         return (
           <button
             key={id}
             className={`dock-item ${selected ? 'selected' : ''}`}
             aria-current={selected ? 'page' : undefined}
-            onClick={() => mode ? session?.onSelect(mode) : itemScreen && onSelect(itemScreen)}
+            onClick={() => {
+              if (id === 'storage') {
+                onOpenStorage();
+                return;
+              }
+              if (storageOpen) onCloseStorage();
+              if (mode) session?.onSelect(mode);
+              else if (itemScreen) onSelect(itemScreen);
+            }}
           >
             <Icon size={18} strokeWidth={1.8} />
             <span>{label}</span>
@@ -71,6 +102,7 @@ export default function App() {
   const [userName, setUserName] = useState<string>('');
   const [showLoader, setShowLoader] = useState(true);
   const [sessionDock, setSessionDock] = useState<SessionDockState | null>(null);
+  const [storageOverlayOpen, setStorageOverlayOpen] = useState(false);
 
   const handleSessionDockChange = useCallback((next: SessionDockState | null) => {
     setSessionDock(next);
@@ -100,7 +132,25 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [screen]);
 
+  const openStorage = () => {
+    if (sessionDock || screen === 'sender' || screen === 'receiver') setStorageOverlayOpen(true);
+    else {
+      setStorageOverlayOpen(false);
+      setScreen('storage');
+    }
+  };
+
+  const closeStorage = () => {
+    if (storageOverlayOpen) setStorageOverlayOpen(false);
+    else setScreen('home');
+  };
+
   const navigate = (next: Screen) => {
+    if (next === 'storage') {
+      openStorage();
+      return;
+    }
+    setStorageOverlayOpen(false);
     if (next === 'home') setSessionDock(null);
     if (screen === 'receiver' && next !== 'receiver') {
       window.history.replaceState({}, '', window.location.pathname);
@@ -142,8 +192,21 @@ export default function App() {
               onSessionDockChange={handleSessionDockChange}
             />
           )}
+          {screen === 'storage' && <Storage onBack={() => navigate('home')} />}
         </div>
-        <MainDock screen={screen} onSelect={navigate} session={sessionDock} />
+        {storageOverlayOpen && (
+          <div className="storage-session-overlay">
+            <Storage isOverlay onBack={closeStorage} />
+          </div>
+        )}
+        <MainDock
+          screen={screen}
+          onSelect={navigate}
+          session={sessionDock}
+          storageOpen={storageOverlayOpen}
+          onOpenStorage={openStorage}
+          onCloseStorage={closeStorage}
+        />
       </div>
     </>
   );

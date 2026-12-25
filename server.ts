@@ -38,6 +38,22 @@ async function startServer() {
     res.json({ status: "ok" });
   });
 
+  // BYOS connector readiness is explicit until OAuth and the encrypted token
+  // store are deployed. Never report a provider as connected from UI state.
+  app.get("/api/storage/providers", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const detail = "Provider OAuth apps and secure server-side token storage are not configured on this deployment.";
+    res.json({
+      version: 1,
+      phase: "setup_required",
+      providers: [
+        { id: "google-drive", name: "Google Drive", status: "setup_required", canConnect: false, detail },
+        { id: "one-drive", name: "OneDrive", status: "setup_required", canConnect: false, detail },
+        { id: "dropbox", name: "Dropbox", status: "setup_required", canConnect: false, detail },
+      ],
+    });
+  });
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

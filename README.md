@@ -1,6 +1,6 @@
 # Tata Dransfer
 
-Tata Dransfer is a peer-to-peer (P2P) file sharing and real-time communication app. Files, chat and audio/video calls go directly between two browsers over WebRTC. No server ever stores your files.
+Tata Dransfer is a peer-to-peer (P2P) file sharing and real-time communication app. Direct transfers, chat and audio/video calls use WebRTC between two browsers. The server does not store direct-transfer file bytes. Optional Bring Your Own Storage (BYOS) connectors are being designed; the Storage screen currently reports setup required until provider OAuth and secure token storage are deployed.
 
 ## Key Features
 
@@ -10,6 +10,7 @@ Tata Dransfer is a peer-to-peer (P2P) file sharing and real-time communication a
 *   **Encrypted direct link:** Files, chat and call media on the peer-to-peer connection are encrypted in transit by WebRTC's built-in DTLS/SRTP. There is no extra application-level encryption layer. The two devices do not verify each other's keys out of band, so the encryption relies on the signalling server passing the connection setup through faithfully.
 *   **Signalling fallback for chat:** If the direct link is down, chat messages, typing indicators and call setup messages fall back to the signalling server's WebSocket. **Those fallback messages are not end-to-end encrypted:** they are protected only by TLS to the server, and the server can read them. The chat marks such messages "via server relay". Files never use this fallback.
 *   **Real-time communication:** Text chat with typing indicators, audio/video calls, screen sharing (in video calls) and local call recording.
+*   **Bring Your Own Storage (planned):** The Storage page outlines private copies to Google Drive, OneDrive or Dropbox. Live OAuth, provider uploads, persistent token storage and save-after-transfer wiring are not enabled yet; no provider connection is simulated.
 *   **Connection recovery:** The signalling socket reconnects on its own, and a dropped peer connection gets an ICE restart and a 20-second grace period. A transfer that was running when the connection was lost is **not resumed**. It is marked failed and has to be sent again.
 
 ## Technology Stack
@@ -70,7 +71,7 @@ The end-to-end suite starts the production server and drives two headless Chromi
 
 ## Security and Privacy
 
-*   Files go only over the peer-to-peer data channel. The signalling server never receives file data, and nothing is stored on any server.
+*   Current direct-transfer files go over the peer-to-peer data channel. The signalling server never receives file data. BYOS will be a separate user-selected copy path to the user’s provider when its backend is enabled.
 *   When a direct connection is impossible, WebRTC may route the (still DTLS-encrypted) traffic through a public TURN relay.
 *   The signalling server validates every message (structure, room code format, role), limits message size and rate, caps the number of rooms, and lets a device reclaim its seat in a room only with the token it was given when it joined.
 *   Room codes are short (6 hexadecimal characters). Anyone who learns or guesses a code while the room is waiting for its second device can join it. Share codes only with the person you are sending to.
