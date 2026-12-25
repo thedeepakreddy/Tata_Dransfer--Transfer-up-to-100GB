@@ -1,4 +1,11 @@
-import React, { useState, useRef, useEffect, ChangeEvent, FormEvent } from 'react';
+import React, { useState, useRef, useEffect, useCallback, ChangeEvent, FormEvent } from 'react';
+import { Phone, PhoneOff } from 'lucide-react';
+
+export type SessionDockMode = 'chat' | 'audio' | 'video';
+export interface SessionDockState {
+  active: SessionDockMode;
+  onSelect: (mode: SessionDockMode) => void;
+}
 
 function useRingtone(isRinging: boolean) {
   useEffect(() => {
@@ -36,7 +43,6 @@ function useRingtone(isRinging: boolean) {
 
 import { useWebRTC, ChatMessage } from '../lib/useWebRTC';
 import { formatBytes } from '../lib/utils';
-import { connectionLabel } from '../lib/connectionPath';
 
 /* ---------- icons ---------- */
 const svg = (d: string, extra?: React.ReactNode) => (
@@ -109,11 +115,6 @@ const Ico = {
       <path d="M20.5 12a8 8 0 0 1-11.6 7.1L3.5 20.5l1.4-5.4A8 8 0 1 1 20.5 12Z" />
     </svg>
   ),
-  hangup: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 6l12 12M18 6 6 18" />
-    </svg>
-  ),
 };
 
 type FileKind = 'img' | 'vid' | 'aud' | 'doc';
@@ -125,8 +126,12 @@ const FILE_ICON: Record<FileKind, React.ReactNode> = {
 };
 
 
-export function ChatRoom({ hook, onBack }: { hook: ReturnType<typeof useWebRTC>, onBack: () => void }) {
-  const { messages, filesProgress, sendChatMessage, sendFiles, role, disconnect, status, connectionType } = hook;
+export function ChatRoom({ hook, onBack, onSessionDockChange }: {
+  hook: ReturnType<typeof useWebRTC>;
+  onBack: () => void;
+  onSessionDockChange: (dock: SessionDockState | null) => void;
+}) {
+  const { messages, filesProgress, sendChatMessage, sendFiles, role, disconnect } = hook;
   const [inputText, setInputText] = useState('');
   const [isTrayOpen, setIsTrayOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -137,6 +142,40 @@ export function ChatRoom({ hook, onBack }: { hook: ReturnType<typeof useWebRTC>,
   const [callDuration, setCallDuration] = useState(0);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const callTime = `${Math.floor(callDuration / 60)}:${(callDuration % 60).toString().padStart(2, '0')}`;
+  const callPhase = hook.callState === 'connecting' ? 'Connecting…' : 'Calling…';
+  const peerDisplayName = hook.peerName?.trim() || 'Connected device';
+  const peerInitials = hook.peerName?.trim()
+    ? hook.peerName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+    : null;
+  const microphoneMuted = hook.localStream?.getAudioTracks()[0]?.enabled === false;
+  const cameraOff = hook.localStream?.getVideoTracks()[0]?.enabled === false;
+  const callActive = hook.callState === 'active';
+  const callViewActive = hook.callState !== 'idle' && hook.callState !== 'ended' && hook.callState !== 'rejected' && hook.callMode !== null;
+  const sessionDockMode: SessionDockMode = !isChatMinimized && callViewActive ? hook.callMode : 'chat';
+
+  const handleSessionDockSelect = useCallback((mode: SessionDockMode) => {
+    if (mode === 'chat') {
+      if (hook.callState !== 'incoming') {
+        setIsChatMinimized(hook.callState !== 'idle' && hook.callState !== 'ended' && hook.callState !== 'rejected');
+      }
+      return;
+    }
+
+    if (hook.callState === 'idle' || hook.callState === 'ended' || hook.callState === 'rejected') {
+      setIsChatMinimized(false);
+      hook.startCall?.(mode);
+      return;
+    }
+
+    if (hook.callMode === mode) setIsChatMinimized(false);
+  }, [hook.callMode, hook.callState, hook.startCall]);
+
+  useEffect(() => {
+    onSessionDockChange({ active: sessionDockMode, onSelect: handleSessionDockSelect });
+  }, [handleSessionDockSelect, onSessionDockChange, sessionDockMode]);
+
+  useEffect(() => () => onSessionDockChange(null), [onSessionDockChange]);
 
   useRingtone(hook.callState === 'ringing' || hook.callState === 'incoming');
 
@@ -234,18 +273,9 @@ export function ChatRoom({ hook, onBack }: { hook: ReturnType<typeof useWebRTC>,
       {/* chat header */}
       <div className="chat-header">
         <button className="back-btn" aria-label="Back" onClick={() => { disconnect(); onBack(); }}>{Ico.back}</button>
-        <div className="peer-avatar">{hook.peerName ? hook.peerName.substring(0, 2).toUpperCase() : '??'}</div>
+        <div className="peer-avatar">{peerInitials || <Phone size={17} strokeWidth={1.7} />}</div>
         <div className="peer-meta">
-          <div className="peer-name">{hook.peerName || 'Unknown user'}</div>
-          <div className="peer-status">
-            {status === 'disconnected' ? (
-              <span style={{ color: 'var(--bad)' }}>Disconnected &middot; Code: {hook.roomId}</span>
-            ) : status === 'reconnecting' ? (
-              <span className="status-reconnecting"><span className="pulse-dot warn"></span>Reconnecting&hellip;</span>
-            ) : (
-              <><span className="pulse-dot"></span>Connected{connectionLabel(connectionType) ? <> &middot; {connectionLabel(connectionType)}</> : null}</>
-            )}
-          </div>
+          <div className="peer-name">{peerDisplayName}</div>
         </div>
         <div className="header-actions">
           <button className="header-icon-btn" onClick={() => hook.startCall?.('audio')} aria-label="Audio call">
@@ -263,72 +293,95 @@ export function ChatRoom({ hook, onBack }: { hook: ReturnType<typeof useWebRTC>,
       </div>
 
       {hook.callState === 'incoming' && (
-        <div className="incoming-call-overlay">
-          <div style={{ fontSize: '14px', fontWeight: 600 }}>Incoming {hook.callMode} call...</div>
+        <div className={`incoming-call-overlay ${hook.callMode === 'video' ? 'incoming-video' : 'incoming-audio'}`} role="dialog" aria-modal="true" aria-label={`Incoming ${hook.callMode} call`}>
+          <div className="incoming-call-copy">
+            <span>{hook.callMode === 'video' ? 'Video call' : 'Audio call'}</span>
+            <div className="incoming-call-avatar" aria-hidden="true">{peerInitials || <Phone size={31} strokeWidth={1.6} />}</div>
+            <h2>{peerDisplayName}</h2>
+            <p>is calling you</p>
+          </div>
           <div className="incoming-call-actions">
-            <button className="call-btn-reject" onClick={() => hook.rejectCall?.()}>Decline</button>
-            <button className="call-btn-accept" onClick={() => hook.acceptCall?.()}>Accept</button>
+            <button className="incoming-call-action decline" aria-label="Decline call" onClick={() => hook.rejectCall?.()}>
+              <span className="incoming-call-action-icon"><PhoneOff size={22} strokeWidth={2} /></span>
+              <span>Decline</span>
+            </button>
+            <button className="incoming-call-action answer" aria-label="Answer call" onClick={() => hook.acceptCall?.()}>
+              <span className="incoming-call-action-icon"><Phone size={22} strokeWidth={2} /></span>
+              <span>Answer</span>
+            </button>
           </div>
         </div>
       )}
 
       {(hook.callState !== 'idle' && hook.callState !== 'incoming' && hook.callState !== 'ended' && hook.callState !== 'rejected' && !isChatMinimized) && (
-        <div className="call-stage modal-mode">
-          <div className="remote-video">
-            {hook.remoteStream ? (
-               <video autoPlay playsInline ref={remoteVideoRef}></video>
-            ) : (
-               <div className="avatar-placeholder">{hook.peerName ? hook.peerName.substring(0, 2).toUpperCase() : '??'}</div>
-            )}
-          </div>
-          
-          {hook.localStream && (
-             <div className={`local-pip ${hook.isScreenSharing ? 'screen-active' : ''}`}>
-               <video autoPlay playsInline muted ref={localVideoRef}></video>
-             </div>
+        <div className={`call-stage modal-mode ${hook.callMode === 'audio' ? 'audio-mode' : 'video-mode'} ${hook.callState === 'active' ? 'call-active' : ''}`}>
+          {hook.callMode === 'audio' ? (
+            <div className="audio-call-scene" aria-live="polite">
+              <span className="audio-call-label">Audio call</span>
+              <div className="audio-call-portrait">
+                <div className="audio-portrait-avatar">{peerInitials || <Phone size={35} strokeWidth={1.5} />}</div>
+              </div>
+              <h2 className="audio-call-name">{peerDisplayName}</h2>
+              <p className="audio-call-state">{callActive ? callTime : callPhase}</p>
+            </div>
+          ) : (
+            <>
+              <div className="remote-video">
+                {hook.remoteStream ? (
+                   <video autoPlay playsInline ref={remoteVideoRef}></video>
+                ) : (
+                   <div className="avatar-placeholder">{peerInitials || <Phone size={35} strokeWidth={1.5} />}</div>
+                )}
+              </div>
+
+              <div className="video-call-header">
+                <div className="video-call-person">
+                  <b>{peerDisplayName}</b>
+                  {!callActive && <span>{callPhase}</span>}
+                </div>
+                {hook.callState === 'active' && <div className="call-timer">{callTime}</div>}
+              </div>
+
+              {hook.localStream && (
+                 <div className={`local-pip ${hook.isScreenSharing ? 'screen-active' : ''}`}>
+                   <video autoPlay playsInline muted ref={localVideoRef}></video>
+                 </div>
+              )}
+            </>
           )}
 
-          <div className="status-row">
-            {hook.callQuality && (
-              <div className="quality-badge">
-                <span className="dot"></span> {hook.callQuality.qualityTier} &middot; {hook.callQuality.pathLabel}
-              </div>
+          <div className={`control-bar ${hook.callMode === 'audio' ? 'audio-controls' : 'video-controls'}`}>
+            {callActive && (
+              <>
+                <button className={`ctrl-btn ${microphoneMuted ? 'muted' : ''}`} aria-label={microphoneMuted ? 'Turn microphone on' : 'Mute microphone'} aria-pressed={microphoneMuted} title={microphoneMuted ? 'Turn microphone on' : 'Mute'} onClick={() => hook.toggleMute?.()}>
+                  {Ico.mic}
+                  <span className="ctrl-label">{microphoneMuted ? 'Unmute' : 'Mute'}</span>
+                </button>
+                {hook.callMode === 'video' && (
+                  <>
+                    <button className={`ctrl-btn ${cameraOff ? 'muted' : ''}`} aria-label={cameraOff ? 'Turn camera on' : 'Turn camera off'} aria-pressed={cameraOff} title={cameraOff ? 'Turn camera on' : 'Camera'} onClick={() => hook.toggleCamera?.()}>
+                      {Ico.cam}
+                      <span className="ctrl-label">{cameraOff ? 'Camera on' : 'Camera'}</span>
+                    </button>
+                    <button className={`ctrl-btn ${hook.isScreenSharing ? 'active' : ''}`} aria-label={hook.isScreenSharing ? 'Stop sharing screen' : 'Share screen'} aria-pressed={hook.isScreenSharing} title={hook.isScreenSharing ? 'Stop sharing' : 'Share screen'} onClick={() => hook.isScreenSharing ? hook.stopScreenShare?.() : hook.startScreenShare?.()}>
+                      {Ico.screen}
+                      <span className="ctrl-label">{hook.isScreenSharing ? 'Stop share' : 'Share'}</span>
+                    </button>
+                  </>
+                )}
+                <button className={`ctrl-btn ${hook.isRecording ? 'recording' : ''}`} aria-label={hook.isRecording ? 'Stop recording' : 'Record call'} aria-pressed={hook.isRecording} title={hook.isRecording ? 'Stop recording' : 'Record'} onClick={handleRecordToggle}>
+                  {Ico.record}
+                  <span className="ctrl-label">{hook.isRecording ? 'Stop' : 'Record'}</span>
+                </button>
+                <button className="ctrl-btn" aria-label="Open chat" title="Chat" onClick={() => setIsChatMinimized(true)}>
+                  {Ico.chat}
+                  <span className="ctrl-label">Chat</span>
+                </button>
+              </>
             )}
-            {hook.callState === 'active' && (
-              <div className="call-timer">
-                {Math.floor(callDuration / 60)}:{(callDuration % 60).toString().padStart(2, '0')}
-              </div>
-            )}
-            {hook.callState !== 'active' && (
-              <div className="call-timer">
-                {hook.callState}...
-              </div>
-            )}
-          </div>
-
-          <div className="control-bar">
-            <button className={`ctrl-btn ${hook.localStream?.getAudioTracks()[0]?.enabled === false ? 'muted' : ''}`} onClick={() => hook.toggleMute?.()}>
-              {Ico.mic}
-              <span className="ctrl-label">Mute</span>
-            </button>
-            <button className={`ctrl-btn ${hook.localStream?.getVideoTracks()[0]?.enabled === false ? 'muted' : ''}`} onClick={() => hook.toggleCamera?.()}>
-              {Ico.cam}
-              <span className="ctrl-label">Camera</span>
-            </button>
-            <button className={`ctrl-btn ${hook.isScreenSharing ? 'active' : ''}`} onClick={() => hook.isScreenSharing ? hook.stopScreenShare?.() : hook.startScreenShare?.()}>
-              {Ico.screen}
-              <span className="ctrl-label">Share</span>
-            </button>
-            <button className={`ctrl-btn ${hook.isRecording ? 'recording' : ''}`} onClick={handleRecordToggle}>
-              {Ico.record}
-              <span className="ctrl-label">Record</span>
-            </button>
-            <button className="ctrl-btn" onClick={() => setIsChatMinimized(true)}>
-              {Ico.chat}
-              <span className="ctrl-label">Chat</span>
-            </button>
-            <button className="ctrl-btn end" aria-label="End call" onClick={() => hook.endCall?.()}>
-              {Ico.hangup}
+            <button className="ctrl-btn end" aria-label={callActive ? 'End call' : 'Cancel call'} title={callActive ? 'End call' : 'Cancel call'} onClick={() => hook.endCall?.()}>
+              <PhoneOff size={20} strokeWidth={2} />
+              <span className="ctrl-label">{callActive ? 'End' : 'Cancel'}</span>
             </button>
           </div>
         </div>
@@ -341,10 +394,13 @@ export function ChatRoom({ hook, onBack }: { hook: ReturnType<typeof useWebRTC>,
       )}
 
       <div className="thread" id="thread">
-        <div className="day-divider"><span>Secure Session</span></div>
-        <div className="conn-note" title="Files and messages sent over the direct peer-to-peer link are encrypted by WebRTC (DTLS). If that link is down, chat messages fall back to the signalling server, which can read them; those are marked.">
-          <span className="dot"></span>Encrypted direct link
-        </div>
+        {messages.length === 0 && !hook.isPeerTyping && (
+          <div className="conversation-empty">
+            <span className="conversation-empty-icon">{Ico.chat}</span>
+            <b>Start a conversation</b>
+            <span>Messages and shared files appear here.</span>
+          </div>
+        )}
 
         {messages.map((msg: ChatMessage) => {
           if (msg.isSystemMessage) {
@@ -463,9 +519,9 @@ export function ChatRoom({ hook, onBack }: { hook: ReturnType<typeof useWebRTC>,
         })}
         
         {hook.isPeerTyping && (
-          <div className="row in typing-row">
+          <div className="row in typing-row" role="status" aria-live="polite" aria-label="Peer is typing">
             <div className="bubble-group">
-              <div className="bubble">
+              <div className="bubble" aria-hidden="true">
                 <div className="typing-dot"></div>
                 <div className="typing-dot"></div>
                 <div className="typing-dot"></div>

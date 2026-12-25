@@ -1,23 +1,27 @@
-import { useState, useEffect, useRef, ChangeEvent } from 'react';
+import { useState, useEffect, useRef, ChangeEvent, DragEvent } from 'react';
 import QRCode from 'qrcode';
 import { useWebRTC, FileProgress } from '../lib/useWebRTC';
 import { formatBytes } from '../lib/utils';
-import { connectionLabel } from '../lib/connectionPath';
 import { v4 as uuidv4 } from 'uuid';
+import { ArrowLeft, ArrowRight, Copy, FilePlus2, ShieldCheck, Smartphone } from 'lucide-react';
 
-import { ChatRoom } from './ChatRoom';
+import { ChatRoom, type SessionDockState } from './ChatRoom';
 
 interface SenderProps {
   onBack: () => void;
   userName: string;
+  onUserNameChange: (name: string) => void;
+  onSessionDockChange: (dock: SessionDockState | null) => void;
 }
 
-export function Sender({ onBack, userName }: SenderProps) {
+export function Sender({ onBack, userName, onUserNameChange, onSessionDockChange }: SenderProps) {
   const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const hook = useWebRTC(userName);
-  const { initSignaling, roomId, status, sendFiles, filesProgress, errorMsg, connectionType, disconnect } = hook;
+  const { initSignaling, roomId, status, sendFiles, filesProgress, errorMsg, disconnect } = hook;
 
   // Resolve the room exactly once per mount of this screen. If the page was
   // reloaded or discarded mid-session, rejoin the same room so the code the
@@ -64,112 +68,87 @@ export function Sender({ onBack, userName }: SenderProps) {
     }
   };
 
+  const handleDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    if (event.dataTransfer.files.length) sendFiles(Array.from(event.dataTransfer.files));
+  };
+
+  const copyRoomCode = async () => {
+    if (!roomId) return;
+    try {
+      await navigator.clipboard.writeText(roomId);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch { setCopied(false); }
+  };
+
   const isConnected = status === 'connected' || status === 'transferring' || status === 'complete' || status === 'reconnecting' || status === 'disconnected';
+  const selectedFiles = Object.values(filesProgress) as FileProgress[];
 
   if (isConnected) {
-    return <ChatRoom hook={hook} onBack={onBack} />;
+    return <ChatRoom hook={hook} onBack={onBack} onSessionDockChange={onSessionDockChange} />;
   }
 
   return (
-    <section className="screen active" id="send">
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
-        <button className="header-back" aria-label="Back to home" onClick={onBack}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-        </button>
-        <h2 className="title" style={{ margin: 0, marginLeft: '8px' }}>Choose what to send</h2>
-      </div>
-      <p className="desc" style={{ marginLeft: '40px' }}>choose photos, videos, pdf, music, any file.</p>
+    <section className="screen active transfer-screen" id="send">
+      <header className="transfer-heading">
+        <button className="header-back" aria-label="Back to home" onClick={onBack}><ArrowLeft size={18} /></button>
+        <h1>Send files</h1>
+      </header>
+      <p className="transfer-subtitle">Choose what you want to send, then connect the other device.</p>
 
-      {errorMsg && (
-        <div className="alert err" role="alert">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <circle cx="12" cy="12" r="9" /><path d="M12 7v6" /><path d="M12 16.5v.01" />
-          </svg>
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {errorMsg && <div className="alert err" role="alert"><span>{errorMsg}</span></div>}
 
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '32px', maxWidth: '400px', margin: '0 auto' }}>
-        <div style={{ width: '100%' }}>
-          <input 
-            type="file" 
-            multiple 
-            className="hidden" 
-            style={{ display: 'none' }}
-            ref={fileInputRef}
-            onChange={handleFileSelect}
-          />
-          <button className="picker-btn" onClick={() => fileInputRef.current?.click()}>
-            + Add files
+      <div className="transfer-layout">
+        <section
+          className={`transfer-main upload-panel ${isDragging ? 'dragging' : ''}`}
+          onDragOver={(event) => event.preventDefault()}
+          onDragEnter={() => setIsDragging(true)}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false);
+          }}
+          onDrop={handleDrop}
+        >
+          <div className="file-workspace-heading">
+            <div><h2>Your files</h2><p>{selectedFiles.length ? `${selectedFiles.length} selected` : 'Choose files from this device'}</p></div>
+            {selectedFiles.length > 0 && <span className="file-count">{selectedFiles.length}</span>}
+          </div>
+          <input type="file" multiple className="hidden" style={{ display: 'none' }} ref={fileInputRef} onChange={handleFileSelect} />
+          <button type="button" className="file-select-button" onClick={() => fileInputRef.current?.click()}>
+            <span className="file-select-icon"><FilePlus2 size={20} strokeWidth={1.8} /></span>
+            <span className="file-select-copy"><b>Choose files</b><small>Photos, videos, documents, and more</small></span>
+            <ArrowRight className="file-select-arrow" size={17} strokeWidth={1.8} />
           </button>
-          
-          <div id="fileList">
-            {(Object.values(filesProgress) as FileProgress[]).map((file) => (
+          <p className="drop-helper">Drag files onto this panel to add them</p>
+
+          {selectedFiles.length > 0 && <div className="file-list" id="fileList" aria-live="polite">
+            {selectedFiles.map((file) => (
               <div key={file.fileId} className="file-chip">
-                <div className="meta">
-                  <span className="name">{file.name}</span>
-                  <span className="size">{formatBytes(file.size)}</span>
-                </div>
-                {file.status === 'pending' && <div className="progress-wrap"><div className="progress-fill" style={{ width: '0%' }}></div></div>}
-                {file.status === 'transferring' && (
-                  <div className="progress-wrap">
-                    <div className="progress-fill" style={{ width: `${file.size > 0 ? Math.max(5, (file.bytesTransferred / file.size) * 100) : 100}%` }}></div>
-                  </div>
-                )}
-                {file.status === 'complete' && <span className="check">Delivered</span>}
-                {file.status === 'error' && <span className="check">Failed</span>}
+                <div className="file-type-mark">{file.name.split('.').pop()?.slice(0, 3).toUpperCase() || 'FILE'}</div>
+                <div className="meta"><span className="name">{file.name}</span><span className="size">{formatBytes(file.size)}</span></div>
+                {file.status === 'pending' && <div className="progress-wrap"><div className="progress-fill" style={{ width: '0%' }} /></div>}
+                {file.status === 'transferring' && <div className="progress-wrap"><div className="progress-fill" style={{ width: `${file.size > 0 ? Math.max(5, (file.bytesTransferred / file.size) * 100) : 100}%` }} /></div>}
+                {file.status === 'complete' && <span className="file-status">Delivered</span>}
+                {file.status === 'error' && <span className="file-status failed">Failed</span>}
               </div>
             ))}
-          </div>
-        </div>
+          </div>}
 
-        <div className="panel" style={{ width: '100%' }}>
-          {!isConnected && (
-            <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-              <p className="panel-label" style={{ marginBottom: '12px' }}>Enter this pin manually or scan the QR code:</p>
-              <div className="pin-box">
-                <strong>{roomId}</strong>
-              </div>
-            </div>
-          )}
-
-          {!isConnected && (
-            <div className="ring-stage">
-              <div className="ring"></div><div className="ring"></div><div className="ring"></div>
-              <div className="qr-core">
-                {qrCodeUrl ? (
-                  <img src={qrCodeUrl} alt="QR Code" />
-                ) : (
-                  <svg viewBox="0 0 100 100" fill="none">
-                    <rect x="8" y="8" width="26" height="26" rx="3" stroke="#F1F2F4" strokeWidth="6"/>
-                    <rect x="66" y="8" width="26" height="26" rx="3" stroke="#F1F2F4" strokeWidth="6"/>
-                    <rect x="8" y="66" width="26" height="26" rx="3" stroke="#F1F2F4" strokeWidth="6"/>
-                    <rect x="17" y="17" width="8" height="8" fill="#F1F2F4"/>
-                    <rect x="75" y="17" width="8" height="8" fill="#F1F2F4"/>
-                    <rect x="17" y="75" width="8" height="8" fill="#F1F2F4"/>
-                    <rect x="46" y="8" width="6" height="6" fill="#F1F2F4"/>
-                    <rect x="46" y="24" width="6" height="6" fill="#F1F2F4"/>
-                    <rect x="60" y="46" width="6" height="6" fill="#F1F2F4"/>
-                    <rect x="76" y="46" width="6" height="6" fill="#F1F2F4"/>
-                    <rect x="46" y="60" width="6" height="6" fill="#F1F2F4"/>
-                    <rect x="46" y="76" width="6" height="6" fill="#F1F2F4"/>
-                    <rect x="30" y="46" width="6" height="6" fill="#F1F2F4"/>
-                    <rect x="46" y="46" width="6" height="6" fill="#F1F2F4"/>
-                  </svg>
-                )}
-              </div>
-            </div>
-          )}
-          
-          <div className="status-line">
-            {!isConnected && <span className="pulse-dot"></span>}
-            <span>
-              {status === 'connecting' ? 'Waiting for peer...' : 
-               isConnected ? `Connected${connectionLabel(connectionType) ? ` · ${connectionLabel(connectionType)}` : ''}` : 
-               'Disconnected'}
-            </span>
+          <div className="identity-field transfer-name-field">
+            <label htmlFor="sender-display-name">Your name <span>Optional</span></label>
+            <input id="sender-display-name" type="text" placeholder="Shown to the receiving device" value={userName} onChange={(event) => onUserNameChange(event.target.value)} maxLength={40} autoComplete="name" />
           </div>
-        </div>
+          <div className="transfer-assurance"><ShieldCheck size={16} /><span>Files stay on this device until a receiver connects.</span></div>
+        </section>
+
+        <aside className="pairing-card">
+          <div className="pairing-top"><span className="pairing-icon"><Smartphone size={17} /></span><div><b>Connect the other device</b><small>Scan this code or enter it manually</small></div></div>
+          <div className="pairing-qr">{qrCodeUrl ? <img src={qrCodeUrl} alt="QR code to join this transfer" /> : <span className="qr-placeholder" />}</div>
+          <div className="pairing-code-label">Transfer code</div>
+          <div className="pairing-code-row"><strong>{roomId}</strong><button className="copy-code-button" onClick={copyRoomCode} aria-label="Copy transfer code"><Copy size={15} />{copied ? 'Copied' : 'Copy'}</button></div>
+          <div className="pairing-status"><i className={status === 'connected' || status === 'transferring' ? 'is-connected' : ''} /><span>{roomId ? 'Waiting for the other device' : 'Creating a transfer code'}</span></div>
+        </aside>
       </div>
     </section>
   );

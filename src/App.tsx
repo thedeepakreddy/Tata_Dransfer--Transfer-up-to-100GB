@@ -3,33 +3,82 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { ArrowDownToLine, ArrowUpRight, Gauge, House, MessageCircle, PhoneCall, Video } from 'lucide-react';
 import { Home } from './components/Home';
 import { Sender } from './components/Sender';
 import { Receiver } from './components/Receiver';
+import type { SessionDockMode, SessionDockState } from './components/ChatRoom';
 
 export type Screen = 'home' | 'sender' | 'receiver';
+type DockItem = { id: string; label: string; icon: typeof House; screen: Screen | null; mode: SessionDockMode | null };
 
-const AUTHOR_URL = 'https://askdeepakai-datascientist.onrender.com/';
+function SpeedTestLink() {
+  return (
+    <a
+      className="speed-test-pill"
+      href="https://speed.cloudflare.com/"
+      target="_blank"
+      rel="noreferrer noopener"
+      aria-label="Open Cloudflare internet speed test in a new tab"
+      title="Cloudflare Speed Test may use up to 200 MB and processes your IP address."
+    >
+      <Gauge size={15} strokeWidth={1.8} />
+      <span>Speed test</span>
+      <ArrowUpRight size={13} strokeWidth={1.8} aria-hidden="true" />
+    </a>
+  );
+}
+
+function MainDock({ screen, onSelect, session }: { screen: Screen; onSelect: (screen: Screen) => void; session: SessionDockState | null }) {
+  const transferItems: DockItem[] = [
+    { id: 'home', screen: 'home', mode: null, label: 'Home', icon: House },
+    { id: 'sender', screen: 'sender', mode: null, label: 'Send', icon: ArrowUpRight },
+    { id: 'receiver', screen: 'receiver', mode: null, label: 'Receive', icon: ArrowDownToLine },
+  ];
+  const sessionItems: DockItem[] = [
+    { id: 'home', screen: 'home', mode: null, label: 'Home', icon: House },
+    { id: 'chat', screen: null, mode: 'chat', label: 'Chat', icon: MessageCircle },
+    { id: 'audio', screen: null, mode: 'audio', label: 'Audio', icon: PhoneCall },
+    { id: 'video', screen: null, mode: 'video', label: 'Video', icon: Video },
+  ];
+  const items = session ? sessionItems : transferItems;
+  const active = session?.active ?? screen;
+
+  return (
+    <nav className="mobile-dock" aria-label="Main navigation" data-context={session ? 'session' : 'transfer'} data-active={active}>
+      <span className="dock-slider" aria-hidden="true" />
+      {items.map(({ id, screen: itemScreen, mode, label, icon: Icon }) => {
+        const selected = mode ? session?.active === mode : !session && screen === itemScreen;
+        return (
+          <button
+            key={id}
+            className={`dock-item ${selected ? 'selected' : ''}`}
+            aria-current={selected ? 'page' : undefined}
+            onClick={() => mode ? session?.onSelect(mode) : itemScreen && onSelect(itemScreen)}
+          >
+            <Icon size={18} strokeWidth={1.8} />
+            <span>{label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [userName, setUserName] = useState<string>('');
-  const [timeStr, setTimeStr] = useState<string>('');
   const [showLoader, setShowLoader] = useState(true);
+  const [sessionDock, setSessionDock] = useState<SessionDockState | null>(null);
+
+  const handleSessionDockChange = useCallback((next: SessionDockState | null) => {
+    setSessionDock(next);
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setShowLoader(false), 1900);
     return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    const updateClock = () => {
-      setTimeStr(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
-    };
-    updateClock();
-    const timer = setInterval(updateClock, 1000);
-    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -47,12 +96,24 @@ export default function App() {
     } catch { /* private mode or corrupt entry */ }
   }, []);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen]);
+
+  const navigate = (next: Screen) => {
+    if (next === 'home') setSessionDock(null);
+    if (screen === 'receiver' && next !== 'receiver') {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    setScreen(next);
+  };
+
   return (
     <>
       {showLoader && (
         <div className="loader-screen">
           <div className="loader-text">
-            AskDeepak<span>AI</span>
+            Tata Dransfer
           </div>
         </div>
       )}
@@ -60,46 +121,29 @@ export default function App() {
       <div className="app-container">
         {/* Desktop top bar */}
         <header className="titlebar">
-          <div className="mark">
-            <img className="glyph" src="/icon-192.png" alt="" width={26} height={26} />
-            Tata Dransfer
-          </div>
-
-          <a
-            href={AUTHOR_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="url-pill"
-            style={{ textDecoration: 'none' }}
-          >
-            <span>AskDeepakAI</span>
-          </a>
+          <div className="mark">Tata Dransfer</div>
+          <SpeedTestLink />
         </header>
 
-        {/* Mobile status bar */}
         <div className="statusbar">
-          <span>{timeStr || '9:41'}</span>
-          <span className="brandlet">
-            <i />
-            TATA DRANSFER
-          </span>
+          <SpeedTestLink />
         </div>
 
         <div className="canvas">
           {screen === 'home' && (
-            <Home onSelectScreen={setScreen} userName={userName} onUserNameChange={setUserName} />
+            <Home onSelectScreen={navigate} />
           )}
-          {screen === 'sender' && <Sender onBack={() => setScreen('home')} userName={userName} />}
+          {screen === 'sender' && <Sender onBack={() => navigate('home')} userName={userName} onUserNameChange={setUserName} onSessionDockChange={handleSessionDockChange} />}
           {screen === 'receiver' && (
             <Receiver
-              onBack={() => {
-                window.history.replaceState({}, '', window.location.pathname);
-                setScreen('home');
-              }}
+              onBack={() => navigate('home')}
               userName={userName}
+              onUserNameChange={setUserName}
+              onSessionDockChange={handleSessionDockChange}
             />
           )}
         </div>
+        <MainDock screen={screen} onSelect={navigate} session={sessionDock} />
       </div>
     </>
   );

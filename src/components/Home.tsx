@@ -1,243 +1,177 @@
-import { useState, useEffect } from 'react';
-import QRCode from 'qrcode';
+import {
+  ArrowDownToLine,
+  ArrowUpRight,
+  Clock3,
+  FileText,
+  Link2,
+  MessageCircle,
+  MonitorUp,
+  PhoneCall,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react';
 import type { Screen } from '../App';
 
 interface HomeProps {
   onSelectScreen: (screen: Screen) => void;
-  userName: string;
-  onUserNameChange: (name: string) => void;
 }
 
-const APP_URL = 'https://tata-dransfer-by-askdeepakai-1.onrender.com';
-
-/* ---------- icons ---------- */
-const I = {
-  shield: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 3 5 6v5.5c0 4.3 2.9 8.3 7 9.5 4.1-1.2 7-5.2 7-9.5V6l-7-3Z" />
-      <path d="m9 12 2 2 4-4" />
-    </svg>
-  ),
-  bolt: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
-    </svg>
-  ),
-  cloudOff: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 3l18 18" />
-      <path d="M17.5 18H7a4 4 0 0 1-.7-7.94" />
-      <path d="M8.6 5.6A5.5 5.5 0 0 1 18 9.5v.5h.5a3.5 3.5 0 0 1 2.6 5.8" />
-    </svg>
-  ),
-  layers: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m12 3 9 5-9 5-9-5 9-5Z" />
-      <path d="m3 13 9 5 9-5" />
-    </svg>
-  ),
-  laptop: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="5" width="18" height="12" rx="2" />
-      <path d="M2 20h20" />
-    </svg>
-  ),
-  phone: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="6" y="2" width="12" height="20" rx="3" />
-      <path d="M11 18.5h2" />
-    </svg>
-  ),
-};
-
-export function Home({ onSelectScreen, userName, onUserNameChange }: HomeProps) {
-  const [qrUrl, setQrUrl] = useState<string | null>(null);
-  const [timeStr, setTimeStr] = useState<string>('');
-
-  useEffect(() => {
-    QRCode.toDataURL(APP_URL, {
-      width: 400,
-      margin: 1,
-      color: { dark: '#08090D', light: '#FFFFFF' },
-    })
-      .then(setQrUrl)
-      .catch(console.error);
-  }, []);
-
-  useEffect(() => {
-    const tick = () =>
-      setTimeStr(
-        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
-      );
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
+export function Home({ onSelectScreen }: HomeProps) {
   return (
-    <section className="screen active" id="home" style={{ position: 'relative' }}>
-      <div className="hero-clock">{timeStr}</div>
+    <section className="screen active home-screen" id="home">
+      <div className="home-topline">
+        <div className="workspace-name">
+          <span className="workspace-kicker">Tata Dransfer</span>
+          <span className="workspace-sub">Private file transfer</span>
+        </div>
+      </div>
 
       <div className="home-grid">
-        {/* ---------------- copy ---------------- */}
         <div className="hero-copy">
-          <p className="eyebrow">
-            <i />
-            No cloud · No signup · Encrypted
-          </p>
+          <h1 className="brand">Share a file.<br /><span>Keep talking.</span></h1>
+          <p className="sub">Move photos, videos and documents directly between two devices. No account or cloud upload. Once connected, chat, talk or switch to video without starting over.</p>
 
-          <h1 className="brand">
-            Send anything,
-            <br />
-            <em>device to device.</em>
-          </h1>
-
-          <p className="sub">
-            Files move straight from your device to theirs over a direct peer-to-peer link.
-            On the same Wi-Fi it is instant. Nothing is ever stored on a server, and the
-            direct link is encrypted.
-          </p>
-
-          <div style={{ marginBottom: 24 }}>
-            <label className="field-label" htmlFor="display-name">
-              Your name <span style={{ color: 'var(--text-3)', fontWeight: 400 }}>(optional)</span>
-            </label>
-            <input
-              id="display-name"
-              className="field-input"
-              type="text"
-              placeholder="e.g. Deepak R."
-              value={userName}
-              onChange={(e) => onUserNameChange(e.target.value)}
-            />
-          </div>
-
-          <div className="role-buttons">
-            <button className="role-btn primary" onClick={() => onSelectScreen('sender')}>
-              <div>
-                <div className="label">Send files</div>
-                <div className="hint">Pick from this device</div>
-              </div>
-              <span className="arrow">→</span>
+          <div className="home-actions" aria-label="Start a transfer">
+            <button className="home-action" onClick={() => onSelectScreen('sender')}>
+              <span className="home-action-icon"><ArrowUpRight size={16} strokeWidth={2} /></span>
+              <span>Send a file</span>
+              <ArrowUpRight className="home-action-trail" size={14} strokeWidth={1.8} />
             </button>
-            <button className="role-btn" onClick={() => onSelectScreen('receiver')}>
-              <div>
-                <div className="label">Receive</div>
-                <div className="hint">Scan a code to join</div>
-              </div>
-              <span className="arrow">→</span>
+            <button className="home-action" onClick={() => onSelectScreen('receiver')}>
+              <span className="home-action-icon"><ArrowDownToLine size={16} strokeWidth={1.9} /></span>
+              <span>Join a transfer</span>
+              <ArrowUpRight className="home-action-trail" size={14} strokeWidth={1.8} />
             </button>
           </div>
-
-          <p className="assurance">
-            {I.shield}
-            <span>
-              Same Wi-Fi means bytes never leave your network. Across networks they travel
-              over an encrypted direct link.
-            </span>
-          </p>
         </div>
 
-        {/* ---------------- transfer visual ---------------- */}
         <div className="hero-visual">
-          <div className="orb-glow" />
-
-          <div className="ring-stage">
-            <div className="ring" />
-            <div className="ring" />
-            <div className="ring" />
-
-            <div className="orbit">
-              <span className="packet t" />
-              <span className="packet r" />
-            </div>
-            <div className="orbit outer">
-              <span className="packet t" />
-              <span className="packet b" />
-            </div>
-
-            <div className="qr-core">
-              {qrUrl ? (
-                <img src={qrUrl} alt={`QR code linking to ${APP_URL}`} />
-              ) : (
-                <div style={{ width: 168, height: 168, borderRadius: 10, background: '#F1F2F4' }} />
-              )}
-            </div>
-          </div>
-
-          <div className="node node-a">
-            <span className="ic">{I.laptop}</span>
-            <span className="tx">
-              <b>This device</b>
-              <s>READY</s>
-            </span>
-          </div>
-
-          <div className="node node-b">
-            <span className="ic">{I.phone}</span>
-            <span className="tx">
-              <b>Any device</b>
-              <s>SCAN TO PAIR</s>
-            </span>
-          </div>
+          <figure className="hero-photo-frame">
+            <img src="/transfer-connection-v2.png" alt="Two coworkers sharing a file between a phone and laptop with Tata Dransfer." />
+            <figcaption className="hero-photo-caption">
+              <span>Send from one screen. Receive on the next.</span>
+              <span>Phone and laptop</span>
+            </figcaption>
+          </figure>
         </div>
       </div>
 
-      {/* ---------------- stats ---------------- */}
-      <div className="stat-strip">
-        <div className="stat">
-          <b>
-            <em>100 GB</em>
-          </b>
-          <span>Large-file design target</span>
-        </div>
-        <div className="stat">
-          <b>
-            <em>0</em>
-          </b>
-          <span>Files kept on our servers</span>
-        </div>
-        <div className="stat">
-          <b>
-            <em>~1s</em>
-          </b>
-          <span>To pair two devices</span>
-        </div>
+      <div className="home-facts" aria-label="What you get">
+        <div><strong>No sign-in</strong><small>Start in your browser without creating an account.</small></div>
+        <div><strong>Up to 1 TB</strong><small>A free transfer target, with no per-transfer fee.</small></div>
+        <div><strong>Survey-supported</strong><small>Most are quick. Larger files can take a little longer.</small></div>
       </div>
 
-      {/* ---------------- features ---------------- */}
-      <div className="feature-grid">
-        <div className="feature">
-          <div className="ic">{I.bolt}</div>
-          <h3>Direct peer-to-peer</h3>
-          <p>A WebRTC data channel opens straight between the two devices — no upload, no download queue.</p>
+      <section className="free-model-section" aria-labelledby="free-model-title">
+        <div className="free-model-copy">
+          <span className="editorial-kicker">How it stays free</span>
+          <h2 id="free-model-title">A survey helps pay for sharing.</h2>
+          <p>Transfers are planned to be free up to 1 TB. A CPX Research survey would help cover service costs; the total file size sets its length. Most are quick, while a very large send needs more survey time.</p>
         </div>
-        <div className="feature">
-          <div className="ic">{I.cloudOff}</div>
-          <h3>Nothing is stored</h3>
-          <p>The server only introduces the two peers. It never sees a single byte of your files.</p>
-        </div>
-        <div className="feature">
-          <div className="ic">{I.layers}</div>
-          <h3>Streams to disk</h3>
-          <p>In Chrome and Edge, files are written straight to disk as they arrive, so memory stays flat. Other browsers hold the file in memory until it finishes.</p>
-        </div>
-        <div className="feature">
-          <div className="ic">{I.shield}</div>
-          <h3>Encrypted in transit</h3>
-          <p>Files and messages on the direct link are encrypted by WebRTC's built-in DTLS layer. If that link drops, chat falls back to our signalling server and is marked as relayed.</p>
-        </div>
-      </div>
+        <aside className="survey-card" aria-label="Planned survey flow">
+          <div className="survey-card-top"><strong>CPX Research</strong><span>Planned</span></div>
+          <p className="survey-card-title">Survey time follows file size</p>
+          <div className="survey-size-compare">
+            <div><span>Smaller transfer</span><strong>Usually quicker</strong></div>
+            <div><span>Near 1 TB</span><strong>A longer survey</strong></div>
+          </div>
+          <p className="survey-card-note">The survey would happen before sending starts, so the file transfer itself stays uninterrupted.</p>
+        </aside>
+      </section>
 
-      <footer className="site-foot">
-        <span>Tata Dransfer™ 2026</span>
-        <span>
-          Designed, built and maintained by{' '}
-          <a href="https://github.com/thedeepakreddy" target="_blank" rel="noopener noreferrer">
-            Deepak Reddy
-          </a>
-        </span>
-      </footer>
+      <section className="guide-section" aria-labelledby="home-guide-title">
+        <div className="editorial-section-intro">
+          <h2 id="home-guide-title">How a transfer works</h2>
+          <p>Send starts with a file. Receive starts with a code. These are the few steps between the two devices.</p>
+        </div>
+        <ol className="guide-steps">
+          <li>
+            <span className="guide-number">01</span>
+            <div><h3>Choose what to send</h3><p>Select one or more files on the sending device. The page creates a QR code and a short transfer code for the other person.</p></div>
+          </li>
+          <li>
+            <span className="guide-number">02</span>
+            <div><h3>Pair the devices</h3><p>Open Receive on the second device. Scan the QR code or enter the six characters. There is no email, account or app install step.</p></div>
+          </li>
+          <li>
+            <span className="guide-number">03</span>
+            <div><h3>Review and transfer</h3><p>The receiver can accept or decline each file. Both people can follow progress or cancel. If a connection drops, that file needs to be sent again.</p></div>
+          </li>
+        </ol>
+      </section>
+
+      <section className="session-section" aria-labelledby="session-section-title">
+        <div className="editorial-section-intro session-section-intro">
+          <h2 id="session-section-title">Keep the conversation going</h2>
+          <p>Keep the conversation beside the transfer. The shared dock moves between chat and calling once both devices are connected.</p>
+        </div>
+        <div className="communication-grid">
+          <article className="communication-feature">
+            <span className="communication-icon"><MessageCircle size={20} strokeWidth={1.7} /></span>
+            <h3>Talk while you share</h3>
+            <p>Send text, share more files from the conversation and see a small typing indicator when the other person is writing.</p>
+          </article>
+          <article className="communication-feature">
+            <span className="communication-icon"><PhoneCall size={20} strokeWidth={1.7} /></span>
+            <h3>Make a voice call</h3>
+            <p>Start an audio call from the connected session. Mute, return to chat or end the call from the call controls.</p>
+          </article>
+          <article className="communication-feature">
+            <span className="communication-icon"><MonitorUp size={20} strokeWidth={1.7} /></span>
+            <h3>Show the full picture</h3>
+            <p>Use video, share your screen during the call and save a call recording locally to your device.</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="privacy-section" aria-labelledby="privacy-title">
+        <div className="privacy-statement">
+          <span className="editorial-kicker">Privacy</span>
+          <h2 id="privacy-title">Your files aren’t an upload.</h2>
+        </div>
+        <div className="privacy-detail">
+          <p>File contents travel through an encrypted WebRTC connection between the two devices. The signalling service helps them meet; it does not receive or store the file bytes.</p>
+          <p>Chat normally uses that peer connection too. If it is unavailable, the app can use a server relay and labels those messages as relayed. Call media remains on WebRTC.</p>
+          <div className="privacy-facts">
+            <span><ShieldCheck size={16} strokeWidth={1.8} /> Encrypted in transit</span>
+            <span><FileText size={16} strokeWidth={1.8} /> No file storage</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="compatibility-section" aria-labelledby="compatibility-title">
+        <div className="compatibility-heading">
+          <h2 id="compatibility-title">Before a large transfer</h2>
+          <p>Check your connection with Speed test at the top. The browser also affects how large an incoming file your device can comfortably handle.</p>
+        </div>
+        <div className="browser-notes">
+          <article>
+          <span>Chrome and Edge</span>
+            <h3>Write to disk as it arrives</h3>
+            <p>On supported desktop versions, incoming data can be written to disk during the transfer, keeping memory use steadier.</p>
+          </article>
+          <article>
+          <span>Safari, Firefox and iOS</span>
+            <h3>Memory limits matter</h3>
+            <p>These browsers hold an incoming file in memory until it is complete. Practical size depends on the device. Transfers do not resume after a disconnect.</p>
+          </article>
+        </div>
+        <p className="compatibility-note">Up to 1 TB is the target. That size still needs end-to-end testing, and the planned survey flow is not connected yet.</p>
+      </section>
+
+      <section className="home-roadmap" aria-labelledby="home-roadmap-title">
+        <div className="roadmap-heading">
+          <div>
+            <h2 id="home-roadmap-title">Still to come</h2>
+          </div>
+          <p>These features are planned for a later release.</p>
+        </div>
+        <div className="roadmap-list">
+          <div><Clock3 size={17} strokeWidth={1.7} /><span>Transfer history</span></div>
+          <div><RotateCcw size={17} strokeWidth={1.7} /><span>Resume a transfer</span></div>
+          <div><Link2 size={17} strokeWidth={1.7} /><span>Protected links</span></div>
+        </div>
+      </section>
     </section>
   );
 }
